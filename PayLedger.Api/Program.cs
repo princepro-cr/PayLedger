@@ -13,7 +13,7 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
-
+//provide swagger ui for testing the api
 app.UseHttpsRedirection();
 
 app.UseAuthorization();
