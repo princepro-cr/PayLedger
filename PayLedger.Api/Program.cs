@@ -50,20 +50,28 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
+builder.Services.AddPayLedgerRateLimiting(builder.Configuration);
+
 var app = builder.Build();
 
 // ----- HTTP pipeline (order matters) -----
 app.UseExceptionHandler();
+app.UseSecurityHeaders();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi().AllowAnonymous();                // /openapi/v1.json
-    app.MapScalarApiReference().AllowAnonymous();     // /scalar
+    app.MapOpenApi().AllowAnonymous();
+    app.MapScalarApiReference().AllowAnonymous();
+}
+else
+{
+    app.UseHsts();   // tell browsers: HTTPS only, always
 }
 
 app.UseHttpsRedirection();
 app.UseAuthentication();   // 1. who are you?
 app.UseAuthorization();    // 2. are you allowed?
-app.MapControllers();
+app.UseRateLimiter();      // 3. are you going too fast?
 
+app.MapControllers();
 app.Run();

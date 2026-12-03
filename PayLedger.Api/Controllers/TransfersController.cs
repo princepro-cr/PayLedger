@@ -1,4 +1,6 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using PayLedger.Api.Infrastructure;
 using PayLedger.Application.Abstractions;
 using PayLedger.Application.Transfers;
 
@@ -7,6 +9,8 @@ namespace PayLedger.Api.Controllers;
 [ApiController]
 [Route("api/v1/transfers")]
 [Produces("application/json")]
+[EnableRateLimiting(RateLimitPolicies.Payments)]
+
 public class TransfersController(ITransferService transfers, ICurrentUser currentUser) : ControllerBase
 {
     /// <summary>
