@@ -1,7 +1,39 @@
 ﻿@page "/"
+@inject PayLedgerApiClient Api
 
-<PageTitle>Home</PageTitle>
+<PageTitle>PayLedger</PageTitle>
 
-<h1>Hello, world!</h1>
+<h1>PayLedger</h1>
+<p class="lead">Digital wallets: top up, send money, see every transaction.</p>
 
-Welcome to your new app.
+<div class="card" style="max-width: 24rem">
+    <div class="card-body">
+        <h5 class="card-title">System status</h5>
+        @if (_apiHealthy is null)
+        {
+            <p class="text-muted">Checking the API…</p>
+        }
+        else if (_apiHealthy == true)
+        {
+            <p class="text-success fw-bold">✅ API is online</p>
+        }
+        else
+        {
+            <p class="text-danger fw-bold">❌ API is offline</p>
+            <p class="small">Is PayLedger.Api running, and does <code>PayLedgerApi:BaseUrl</code> match its URL?</p>
+        }
+        <button class="btn btn-outline-primary btn-sm" @onclick="CheckAsync">Check again</button>
+    </div>
+</div>
+
+@code {
+    private bool? _apiHealthy;
+
+    protected override Task OnInitializedAsync() => CheckAsync();
+
+    private async Task CheckAsync()
+    {
+        _apiHealthy = null;
+        _apiHealthy = await Api.IsApiHealthyAsync();
+    }
+}

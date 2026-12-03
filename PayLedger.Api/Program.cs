@@ -62,6 +62,9 @@ builder.Services.AddAuthorization(options =>
 
 builder.Services.AddPayLedgerRateLimiting(builder.Configuration);
 
+// Health check: lets the UI, Docker and Azure ask "are you alive?"
+builder.Services.AddHealthChecks();
+
 var app = builder.Build();
 
 // ----- HTTP pipeline (order matters) -----
@@ -84,4 +87,5 @@ app.UseAuthorization();    // 2. are you allowed?
 app.UseRateLimiter();      // 3. are you going too fast?
 
 app.MapControllers();
+app.MapHealthChecks("/health").AllowAnonymous();   // GET /health -> "Healthy"
 app.Run();
