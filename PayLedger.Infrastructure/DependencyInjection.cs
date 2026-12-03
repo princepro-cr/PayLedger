@@ -1,7 +1,9 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using System.Text;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using PayLedger.Application.Abstractions;
+using PayLedger.Infrastructure.Auth;
 using PayLedger.Infrastructure.Persistence;
 using PayLedger.Infrastructure.Webhooks;
 
@@ -29,6 +31,15 @@ public static class DependencyInjection
                 o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(3);
                 o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(10);
             });
+
+        // Auth: password hashing + JWT creation. Fail at startup if the signing key is missing or weak.
+        services.AddOptions<JwtOptions>()
+            .Bind(configuration.GetSection(JwtOptions.SectionName))
+            .Validate(o => Encoding.UTF8.GetByteCount(o.SigningKey) >= 32,
+                "Jwt:SigningKey must be at least 32 bytes. Add it to User Secrets (local) or Key Vault (Azure).")
+            .ValidateOnStart();
+        services.AddSingleton<IPasswordHasher, PasswordHasher>();
+        services.AddSingleton<ITokenService, JwtTokenService>();
 
         return services;
     }
