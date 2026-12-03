@@ -9,8 +9,18 @@ using PayLedger.Application.Abstractions;
 using PayLedger.Infrastructure;
 using PayLedger.Infrastructure.Auth;
 using Scalar.AspNetCore;
+using Azure.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
+
+
+// Load secrets from Azure Key Vault when a vault is configured.
+// "Jwt--SigningKey" in the vault becomes "Jwt:SigningKey" here.
+var keyVaultUri = builder.Configuration["KeyVault:Uri"];
+if (!string.IsNullOrWhiteSpace(keyVaultUri))
+{
+    builder.Configuration.AddAzureKeyVault(new Uri(keyVaultUri), new DefaultAzureCredential());
+}
 
 // ----- Services (dependency injection) -----
 builder.Services.AddApplication();
