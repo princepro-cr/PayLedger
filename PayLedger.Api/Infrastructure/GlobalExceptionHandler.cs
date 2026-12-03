@@ -19,6 +19,7 @@ public class GlobalExceptionHandler(IProblemDetailsService problemDetails, ILogg
         {
             NotFoundException => (StatusCodes.Status404NotFound, "Not found"),
             ConflictException => (StatusCodes.Status409Conflict, "Conflict"),
+            UnauthorizedException => (StatusCodes.Status401Unauthorized, "Unauthorized"),
             InsufficientFundsException => (StatusCodes.Status422UnprocessableEntity, "Insufficient funds"),
             DomainException => (StatusCodes.Status400BadRequest, "Business rule broken"),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "The wallet was changed by another request. Please try again."),
