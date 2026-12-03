@@ -1,9 +1,11 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using PayLedger.Application.Auth;
 
 namespace PayLedger.Api.Controllers;
 
 [ApiController]
+[AllowAnonymous] // register and login must work without a token
 [Route("api/v1/auth")]
 [Produces("application/json")]
 public class AuthController(IAuthService auth) : ControllerBase

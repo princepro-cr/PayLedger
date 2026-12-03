@@ -1,8 +1,13 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using PayLedger.Api.Infrastructure;
 using PayLedger.Application;
 using PayLedger.Application.Abstractions;
 using PayLedger.Infrastructure;
-using PayLedger.Infrastructure.Persistence;
+using PayLedger.Infrastructure.Auth;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -16,8 +21,34 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
-// TEMPORARY until Phase 4 (JWT login)
-builder.Services.AddScoped<ICurrentUser, DevCurrentUser>();
+// Who is calling? Read from the validated JWT.
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, JwtCurrentUser>();
+
+// Authentication: check every incoming JWT (signature, issuer, audience, expiry).
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((bearer, jwtOptions) =>
+    {
+        var jwt = jwtOptions.Value;
+        bearer.MapInboundClaims = false; // keep "sub" as "sub"
+        bearer.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwt.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwt.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30)
+        };
+    });
+
+// Authorization: SECURE BY DEFAULT. Every endpoint needs a valid token
+// unless it is explicitly marked [AllowAnonymous].
+builder.Services.AddAuthorization(options =>
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 var app = builder.Build();
 
@@ -26,15 +57,13 @@ app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();                // /openapi/v1.json
-    app.MapScalarApiReference();     // /scalar  (interactive API docs)
-
-    using var scope = app.Services.CreateScope();
-    await DevDataSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    app.MapOpenApi().AllowAnonymous();                // /openapi/v1.json
+    app.MapScalarApiReference().AllowAnonymous();     // /scalar
 }
 
 app.UseHttpsRedirection();
-app.UseAuthorization();
+app.UseAuthentication();   // 1. who are you?
+app.UseAuthorization();    // 2. are you allowed?
 app.MapControllers();
 
 app.Run();
