@@ -18,6 +18,7 @@ public class GlobalExceptionHandler(IProblemDetailsService problemDetails, ILogg
         var (status, title) = exception switch
         {
             NotFoundException => (StatusCodes.Status404NotFound, "Not found"),
+            ConflictException => (StatusCodes.Status409Conflict, "Conflict"),
             InsufficientFundsException => (StatusCodes.Status422UnprocessableEntity, "Insufficient funds"),
             DomainException => (StatusCodes.Status400BadRequest, "Business rule broken"),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "The wallet was changed by another request. Please try again."),
