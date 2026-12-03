@@ -7,7 +7,8 @@ using PayLedger.Domain.ValueObjects;
 
 namespace PayLedger.Application.Transfers;
 
-public class TransferService(IAppDbContext db) : ITransferService
+//  the service now also receives IWebhookPublisher
+public class TransferService(IAppDbContext db, IWebhookPublisher webhooks) : ITransferService
 {
     public async Task<TransferOutcome> CreateAsync(Guid userId, string idempotencyKey,
         CreateTransferRequest request, CancellationToken ct = default)
@@ -48,7 +49,13 @@ public class TransferService(IAppDbContext db) : ITransferService
             throw;
         }
 
-        return new TransferOutcome(ToDto(result.Transfer, result.Debit.BalanceAfterCents), IsReplay: false);
+        //  build the DTO, send the webhook, then return
+        var dto = ToDto(result.Transfer, result.Debit.BalanceAfterCents);
+
+        // 5. Tell the partner system - only for NEW transfers, never for replays.
+        await webhooks.PublishTransferCompletedAsync(dto, ct);
+
+        return new TransferOutcome(dto, IsReplay: false);
     }
 
     private async Task<TransferOutcome?> FindPreviousAsync(Guid userId, string key,
