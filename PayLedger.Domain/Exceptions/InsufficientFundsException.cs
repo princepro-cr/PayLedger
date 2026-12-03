@@ -1,10 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿namespace PayLedger.Domain.Exceptions;
 
-namespace PayLedger.Domain.Exceptions
-{
-    internal class InsufficientFundsException
-    {
-    }
-}
+/// <summary>Not enough money for a debit. The API will return 422 for this.</summary>
+public class InsufficientFundsException(string message) : DomainException(message);

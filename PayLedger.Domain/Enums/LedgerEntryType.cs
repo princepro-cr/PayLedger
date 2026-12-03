@@ -1,10 +1,8 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
+﻿namespace PayLedger.Domain.Enums;
 
-namespace PayLedger.Domain.Enums
+public enum LedgerEntryType
 {
-    internal class LedgerEntryType
-    {
-    }
+    TopUp = 1,
+    TransferIn = 2,
+    TransferOut = 3
 }
