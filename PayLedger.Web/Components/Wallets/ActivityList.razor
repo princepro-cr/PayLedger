@@ -1,0 +1,27 @@
+@* A list of ledger entries with +/− circles. Used for "Recent activity". *@
+
+@if (Entries.Count == 0)
+{
+    <EmptyState Icon="history" Title="No activity yet" Text="Top up a wallet to get started." />
+}
+else
+{
+    <ul class="pl-activity">
+        @foreach (var entry in Entries)
+        {
+            var isIn = entry.AmountCents >= 0;
+            <li>
+                <span class="pl-activity-icon @(isIn ? "is-in" : "is-out")"><Icon Name="@(isIn ? "plus" : "minus")" Size="16" /></span>
+                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+                    <span style="font-weight: 500">@entry.Description</span>
+                    <span class="pl-muted" style="font-size: 13px">@Display.When(entry.CreatedAtUtc)</span>
+                </div>
+                <AmountText Cents="entry.AmountCents" Signed="true" Class="pl-strong" />
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LedgerEntryDto> Entries { get; set; } = [];
+}

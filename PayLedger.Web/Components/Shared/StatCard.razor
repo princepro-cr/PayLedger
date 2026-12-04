@@ -1,0 +1,11 @@
+@* A small card with a label and a big value: "Money in  + R 4 820.00". *@
+
+<div class="pl-card" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 6px">
+    <span class="pl-muted" style="font-size: 13px">@Label</span>
+    <span class="pl-stat">@ChildContent</span>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

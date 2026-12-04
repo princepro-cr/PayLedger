@@ -1,0 +1,13 @@
+@* The PayLedger logo: the "money in / money out" mark + the wordmark. *@
+
+<span class="pl-logo" style="display: inline-flex; align-items: center; gap: @(Size / 3)px">
+    <img src="images/logo-mark.svg" width="@Size" height="@Size" alt="" />
+    <span style="font-family: var(--pl-font-display); font-size: @(Size * 0.58)px; letter-spacing: -0.02em; color: @(OnDark ? "#FFFFFF" : "var(--pl-ink)")">
+        <span style="font-weight: 500">Pay</span><span style="font-weight: 700">Ledger</span>
+    </span>
+</span>
+
+@code {
+    [Parameter] public int Size { get; set; } = 36;
+    [Parameter] public bool OnDark { get; set; }
+}

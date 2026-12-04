@@ -1,0 +1,33 @@
+@inherits LayoutComponentBase
+
+@* Sign in / Register: brand panel on the left, the form on the right. *@
+
+<div class="auth">
+    <section class="auth-brand">
+        <Logo Size="42" OnDark="true" />
+
+        <div style="display: flex; flex-direction: column; gap: 22px; max-width: 440px">
+            <h1>Move money with <span class="highlight">confidence.</span></h1>
+            <p class="lead">Rand wallets that are simple to use and precise down to the last cent. Top up, pay anyone in seconds, and see exactly where every rand went.</p>
+            <ul class="auth-features" style="margin-top: 14px">
+                <li><span class="auth-icon"><Icon Name="shield" Size="19" /></span><span><strong>Never pay twice.</strong> Every payment is protected against duplicates, even if you tap twice or lose signal.</span></li>
+                <li><span class="auth-icon"><Icon Name="ledger" Size="19" /></span><span><strong>Every cent accounted for.</strong> Each transfer is recorded on both sides, so balances always add up.</span></li>
+                <li><span class="auth-icon"><Icon Name="lock" Size="19" /></span><span><strong>Secure by design.</strong> Protected sign-in, limits on suspicious activity, and your keys never stored in the app.</span></li>
+            </ul>
+        </div>
+
+        <p class="auth-footnote">© @DateTime.Now.Year PayLedger · Secure digital wallets in rand</p>
+    </section>
+
+    <main class="auth-main">
+        <div class="auth-panel">
+            @Body
+        </div>
+    </main>
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    An unhandled error has occurred.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">🗙</span>
+</div>

@@ -1,0 +1,131 @@
+@page "/history"
+@inject PayLedgerApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>History · PayLedger</PageTitle>
+
+<PageHeader Title="Transaction history" Subtitle="Every movement on your wallet, newest first.">
+    <Actions>
+        @if (_wallets is { Count: > 0 })
+        {
+            <div class="pl-form-group">
+                <label class="pl-label" for="wallet">Wallet</label>
+                <div class="pl-field" style="min-width: 260px">
+                    <Icon Name="wallet" />
+                    <select id="wallet" value="@_walletId" @onchange="OnWalletChanged">
+                        @foreach (var wallet in _wallets)
+                        {
+                            <option value="@wallet.Id">@Display.WalletName(wallet)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+        }
+    </Actions>
+</PageHeader>
+
+<AlertMessage Message="@_error" />
+
+@if (_wallets is null)
+{
+    <p class="pl-muted">Loading…</p>
+}
+else if (_wallets.Count == 0)
+{
+    <EmptyState Icon="history" Title="No wallets yet" Text="Open a wallet to see its history here.">
+        <a class="pl-btn pl-btn-primary" href="wallets">Go to my wallets</a>
+    </EmptyState>
+}
+else if (_page is not null)
+{
+    <div class="pl-grid" style="grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px">
+        <StatCard Label="Current balance"><AmountText Cents="SelectedWallet?.BalanceCents ?? 0" /></StatCard>
+        <StatCard Label="Money in (this page)"><AmountText Cents="_page.Items.Where(e => e.AmountCents > 0).Sum(e => e.AmountCents)" Signed="true" /></StatCard>
+        <StatCard Label="Money out (this page)"><AmountText Cents="_page.Items.Where(e => e.AmountCents < 0).Sum(e => e.AmountCents)" Signed="true" /></StatCard>
+    </div>
+
+    <section class="pl-card" style="padding: 0; overflow: hidden">
+        @if (_page.TotalCount == 0)
+        {
+            <EmptyState Icon="history" Title="No transactions yet" Text="Top up this wallet or receive a payment." />
+        }
+        else
+        {
+            <div style="overflow-x: auto">
+                <table class="pl-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Date &amp; time</th>
+                            <th scope="col">Description</th>
+                            <th scope="col">Type</th>
+                            <th scope="col" class="pl-right">Amount</th>
+                            <th scope="col" class="pl-right">Balance after</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var entry in _page.Items)
+                        {
+                            <tr @key="entry.Id">
+                                <td class="pl-muted">@Display.When(entry.CreatedAtUtc)</td>
+                                <td class="pl-wrap pl-strong">@entry.Description</td>
+                                <td><TypePill Type="@entry.Type" /></td>
+                                <td class="pl-right"><AmountText Cents="entry.AmountCents" Signed="true" Class="pl-strong" /></td>
+                                <td class="pl-right"><AmountText Cents="entry.BalanceAfterCents" /></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <Pager Page="_page.Page" PageSize="_page.PageSize" TotalCount="_page.TotalCount" PageChanged="LoadPageAsync" />
+        }
+    </section>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "wallet")] public Guid? WalletQuery { get; set; }
+
+    private const int PageSize = 10;
+
+    private List<WalletDto>? _wallets;
+    private Guid _walletId;
+    private PagedResult<LedgerEntryDto>? _page;
+    private string? _error;
+
+    private WalletDto? SelectedWallet => _wallets?.FirstOrDefault(w => w.Id == _walletId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _wallets = await Api.GetWalletsAsync();
+            if (_wallets.Count == 0) return;
+
+            _walletId = WalletQuery is Guid id && _wallets.Any(w => w.Id == id) ? id : _wallets[0].Id;
+            await LoadPageAsync(1);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _wallets = [];
+        }
+    }
+
+    private async Task OnWalletChanged(ChangeEventArgs e)
+    {
+        _walletId = Guid.Parse(e.Value!.ToString()!);
+        Nav.NavigateTo($"history?wallet={_walletId}", replace: true);   // shareable URL
+        await LoadPageAsync(1);
+    }
+
+    private async Task LoadPageAsync(int page)
+    {
+        try
+        {
+            _page = await Api.GetTransactionsAsync(_walletId, page, PageSize);
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

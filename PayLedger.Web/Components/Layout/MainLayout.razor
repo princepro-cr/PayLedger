@@ -1,23 +1,63 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject UserSession Session
+@inject NavigationManager Nav
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+@* The signed-in app: dark green sidebar on the left, the page on the right.
+   It also guards every page that uses it: no session -> Sign in. *@
 
-    <main>
-        <div class="top-row px-4">
-            <a href="https://learn.microsoft.com/aspnet/core/" target="_blank">About</a>
-        </div>
+@if (Session.IsSignedIn)
+{
+    <div class="shell">
+        <aside class="sidebar">
+            <a href="wallets" style="padding: 0 8px"><Logo Size="34" OnDark="true" /></a>
 
-        <article class="content px-4">
+            <nav class="sidebar-nav" aria-label="Main">
+                <NavLink href="wallets"><Icon Name="wallet" Size="19" /> Wallets</NavLink>
+                <NavLink href="send"><Icon Name="send" Size="19" /> Send money</NavLink>
+                <NavLink href="history"><Icon Name="history" Size="19" /> History</NavLink>
+            </nav>
+
+            <div class="sidebar-user">
+                <div style="display: flex; align-items: center; gap: 10px">
+                    <div class="avatar">@Session.Initials</div>
+                    <div style="display: flex; flex-direction: column; min-width: 0">
+                        <span style="color: #fff; font-size: 14px; font-weight: 600">@Session.DisplayName</span>
+                        <span style="color: #8FA39B; font-size: 12px; overflow: hidden; text-overflow: ellipsis">@Session.Email</span>
+                    </div>
+                </div>
+                <button class="sidebar-signout" @onclick="Session.SignOut"><Icon Name="logout" Size="17" /> Sign out</button>
+            </div>
+        </aside>
+
+        <main class="content">
             @Body
-        </article>
-    </main>
-</div>
+        </main>
+    </div>
+}
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.
     <a href="." class="reload">Reload</a>
     <span class="dismiss">🗙</span>
 </div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Session.Changed += OnSessionChanged;
+
+        if (!Session.IsSignedIn)
+            Nav.NavigateTo("login");
+    }
+
+    // Signed out (button, or the API said the token expired) -> back to Sign in.
+    private void OnSessionChanged() => InvokeAsync(() =>
+    {
+        if (!Session.IsSignedIn)
+            Nav.NavigateTo("login");
+        StateHasChanged();
+    });
+
+    public void Dispose() => Session.Changed -= OnSessionChanged;
+}

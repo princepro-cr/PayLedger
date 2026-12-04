@@ -1,0 +1,26 @@
+@* Red error box or green success box. Renders nothing when Message is empty.
+   <AlertMessage Message="@_error" />   <AlertMessage Kind="success" Message="Done!" /> *@
+
+@if (!string.IsNullOrWhiteSpace(Message) || ChildContent is not null)
+{
+    <div class="pl-alert @(Kind == "success" ? "pl-alert-success" : "pl-alert-error")"
+         role="@(Kind == "success" ? "status" : "alert")">
+        <Icon Name="@(Kind == "success" ? "check" : "alert")" />
+        <div>
+            @if (!string.IsNullOrWhiteSpace(Message))
+            {
+                <span>@Message</span>
+            }
+            @ChildContent
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string? Message { get; set; }
+
+    /// <summary>"error" (default) or "success".</summary>
+    [Parameter] public string Kind { get; set; } = "error";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

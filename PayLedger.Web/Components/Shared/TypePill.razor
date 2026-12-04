@@ -1,0 +1,19 @@
+@* The coloured badge for a ledger entry type coming from the API. *@
+
+<span class="pl-pill @Css">@Label</span>
+
+@code {
+    /// <summary>"TopUp", "TransferIn" or "TransferOut" (the API's LedgerEntryType).</summary>
+    [Parameter, EditorRequired] public string Type { get; set; } = "";
+
+    private (string Css, string Label) Look => Type switch
+    {
+        "TopUp" => ("pl-pill-topup", "Top-up"),
+        "TransferIn" => ("pl-pill-in", "Incoming"),
+        "TransferOut" => ("pl-pill-out", "Outgoing"),
+        _ => ("pl-pill-topup", Type)
+    };
+
+    private string Css => Look.Css;
+    private string Label => Look.Label;
+}

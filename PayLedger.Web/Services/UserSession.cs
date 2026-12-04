@@ -1,4 +1,6 @@
-﻿namespace PayLedger.Web.Services;
+using PayLedger.Web.Models;
+
+namespace PayLedger.Web.Services;
 
 /// <summary>
 /// Who is signed in, for ONE browser tab (Blazor Server gives each tab its own scope).
@@ -8,6 +10,7 @@ public sealed class UserSession
 {
     public string? AccessToken { get; private set; }
     public string? DisplayName { get; private set; }
+    public string? Email { get; private set; }
     public DateTime ExpiresAtUtc { get; private set; }
 
     public bool IsSignedIn => AccessToken is not null && DateTime.UtcNow < ExpiresAtUtc;
@@ -15,11 +18,16 @@ public sealed class UserSession
     /// <summary>Raised on sign in / sign out so the menu can redraw.</summary>
     public event Action? Changed;
 
-    public void SignIn(string accessToken, string displayName, DateTime expiresAtUtc)
+    /// <summary>"Thabo Mokoena" -> "TM" for the avatar circle.</summary>
+    public string Initials => string.Concat((DisplayName ?? "?")
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
+
+    public void SignIn(AuthResponse auth)
     {
-        AccessToken = accessToken;
-        DisplayName = displayName;
-        ExpiresAtUtc = expiresAtUtc;
+        AccessToken = auth.AccessToken;
+        DisplayName = auth.DisplayName;
+        Email = auth.Email;
+        ExpiresAtUtc = auth.ExpiresAtUtc;
         Changed?.Invoke();
     }
 
@@ -27,6 +35,7 @@ public sealed class UserSession
     {
         AccessToken = null;
         DisplayName = null;
+        Email = null;
         Changed?.Invoke();
     }
 }

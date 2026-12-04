@@ -1,0 +1,16 @@
+@* Shows money consistently: green "+ R 150.00" for money in, red "− R 800.00" for money out.
+   <AmountText Cents="entry.AmountCents" Signed="true" /> *@
+
+<span class="pl-num @ColourClass @Class">@Text</span>
+
+@code {
+    [Parameter] public long Cents { get; set; }
+
+    /// <summary>true: show + / − and colour it. false: plain "R 3 450.00".</summary>
+    [Parameter] public bool Signed { get; set; }
+
+    [Parameter] public string? Class { get; set; }
+
+    private string Text => Signed ? Money.FormatSigned(Cents) : Money.Format(Cents);
+    private string? ColourClass => !Signed || Cents == 0 ? null : Cents > 0 ? "pl-in" : "pl-out";
+}

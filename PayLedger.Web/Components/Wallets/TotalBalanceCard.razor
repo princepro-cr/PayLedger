@@ -1,0 +1,25 @@
+@* Dark card at the top of the dashboard: total of all wallets + money in/out this month. *@
+
+<section class="pl-total-card">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+        <span class="pl-total-label">Total balance · @WalletCount @(WalletCount == 1 ? "wallet" : "wallets")</span>
+        <span class="pl-total-amount pl-num">@Money.Format(TotalCents)</span>
+    </div>
+    <div class="pl-total-split">
+        <div class="pl-total-part">
+            <span class="pl-total-label">In this month</span>
+            <span class="pl-num" style="color: var(--pl-accent-bright)">@Money.FormatSigned(InCents)</span>
+        </div>
+        <div class="pl-total-part">
+            <span class="pl-total-label">Out this month</span>
+            <span class="pl-num" style="color: #FF8A7A">@Money.FormatSigned(-OutCents)</span>
+        </div>
+    </div>
+</section>
+
+@code {
+    [Parameter] public long TotalCents { get; set; }
+    [Parameter] public long InCents { get; set; }
+    [Parameter] public long OutCents { get; set; }   // positive number
+    [Parameter] public int WalletCount { get; set; }
+}

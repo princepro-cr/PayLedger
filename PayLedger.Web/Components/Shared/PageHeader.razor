@@ -1,0 +1,35 @@
+@* Page title area used by every signed-in page.
+   <PageHeader Title="My wallets" Eyebrow="Good evening" BackHref="wallets">
+       <Actions> ...buttons... </Actions>
+   </PageHeader> *@
+
+<header class="page-header">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+        @if (BackHref is not null)
+        {
+            <a href="@BackHref" class="pl-back"><Icon Name="arrow-left" Size="16" /> Back</a>
+        }
+        @if (Eyebrow is not null)
+        {
+            <p class="pl-muted" style="font-size: 14px">@Eyebrow</p>
+        }
+        <h1>@Title</h1>
+        @if (Subtitle is not null)
+        {
+            <p class="pl-muted" style="font-size: 15px">@Subtitle</p>
+        }
+    </div>
+
+    @if (Actions is not null)
+    {
+        <div class="page-actions">@Actions</div>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Eyebrow { get; set; }
+    [Parameter] public string? Subtitle { get; set; }
+    [Parameter] public string? BackHref { get; set; }
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

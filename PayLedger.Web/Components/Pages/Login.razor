@@ -1,0 +1,84 @@
+@page "/login"
+@layout AuthLayout
+@using System.ComponentModel.DataAnnotations
+@inject PayLedgerApiClient Api
+@inject UserSession Session
+@inject NavigationManager Nav
+
+<PageTitle>Sign in · PayLedger</PageTitle>
+
+<div>
+    <h1>Sign in</h1>
+    <p class="subtitle">Welcome back. Enter your details to open your wallets.</p>
+</div>
+
+<EditForm Model="_form" OnValidSubmit="SignInAsync" class="pl-form">
+    <DataAnnotationsValidator />
+
+    <FormField Label="Email" InputId="email" Icon="mail">
+        <ChildContent>
+            <InputText id="email" @bind-Value="_form.Email" placeholder="you@example.co.za" autocomplete="username" />
+        </ChildContent>
+        <Validation><ValidationMessage For="() => _form.Email" /></Validation>
+    </FormField>
+
+    <FormField Label="Password" InputId="password" Icon="lock">
+        <ChildContent>
+            <InputText id="password" type="@(_showPassword ? "text" : "password")" @bind-Value="_form.Password"
+                       placeholder="Enter your password" autocomplete="current-password" />
+        </ChildContent>
+        <Trailing><PasswordToggle @bind-Visible="_showPassword" /></Trailing>
+        <Validation><ValidationMessage For="() => _form.Password" /></Validation>
+    </FormField>
+
+    <AlertMessage Message="@_error" />
+
+    <SubmitButton Text="Sign in" BusyText="Signing in…" Icon="arrow-right" Busy="_busy" />
+</EditForm>
+
+<div class="pl-divider">or</div>
+
+<p class="pl-muted" style="text-align: center; font-size: 14px">
+    New to PayLedger? <a href="register">Create an account</a>
+</p>
+
+@code {
+    private readonly LoginForm _form = new();
+    private string? _error;
+    private bool _busy;
+    private bool _showPassword;
+
+    protected override void OnInitialized()
+    {
+        if (Session.IsSignedIn) Nav.NavigateTo("wallets");
+    }
+
+    private async Task SignInAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var auth = await Api.LoginAsync(new LoginRequest(_form.Email, _form.Password));
+            Session.SignIn(auth);
+            Nav.NavigateTo("wallets");
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;    // e.g. "Invalid email or password."
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed class LoginForm
+    {
+        [Required, EmailAddress]
+        public string Email { get; set; } = "";
+
+        [Required]
+        public string Password { get; set; } = "";
+    }
+}

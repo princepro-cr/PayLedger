@@ -1,0 +1,18 @@
+@* Chips like R 100 / R 200 / R 500 / R 1 000. Highlights the one that matches the current amount.
+   <QuickAmounts SelectedCents="_cents" OnPick="cents => ..." /> *@
+
+<div class="pl-chips">
+    @foreach (var cents in AmountsCents)
+    {
+        <button type="button" class="pl-chip @(cents == SelectedCents ? "is-active" : null)"
+                @onclick="() => OnPick.InvokeAsync(cents)">
+            @Money.Format(cents).Replace(".00", "")
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public long[] AmountsCents { get; set; } = [10_000, 20_000, 50_000, 100_000];
+    [Parameter] public long? SelectedCents { get; set; }
+    [Parameter] public EventCallback<long> OnPick { get; set; }
+}

@@ -1,0 +1,45 @@
+@* A labelled input with an icon, an optional button on the right, a hint and validation.
+   <FormField Label="Email" InputId="email" Icon="mail">
+       <InputText id="email" @bind-Value="model.Email" />
+   </FormField> *@
+
+<div class="pl-form-group">
+    <label class="pl-label" for="@InputId">
+        @Label
+        @if (Optional)
+        {
+            <span class="pl-muted" style="font-weight: 400"> (optional)</span>
+        }
+    </label>
+
+    <div class="pl-field @FieldClass">
+        @if (Icon is not null)
+        {
+            <Icon Name="@Icon" />
+        }
+        @ChildContent
+        @Trailing
+    </div>
+
+    @if (Hint is not null)
+    {
+        <span class="pl-hint"><Icon Name="info" Size="14" /> @Hint</span>
+    }
+    @Validation
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string InputId { get; set; } = "";
+    [Parameter] public string? Icon { get; set; }
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public bool Optional { get; set; }
+    [Parameter] public string? FieldClass { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Something on the right of the input, e.g. the show-password button.</summary>
+    [Parameter] public RenderFragment? Trailing { get; set; }
+
+    /// <summary>Usually a ValidationMessage for the bound property.</summary>
+    [Parameter] public RenderFragment? Validation { get; set; }
+}

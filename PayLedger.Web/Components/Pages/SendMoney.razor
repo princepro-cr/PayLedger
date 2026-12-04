@@ -1,0 +1,190 @@
+@page "/send"
+@inject PayLedgerApiClient Api
+
+<PageTitle>Send money · PayLedger</PageTitle>
+
+<PageHeader Title="Send money" Subtitle="Pay anyone who has a PayLedger wallet." BackHref="wallets" />
+
+@if (_wallets is null)
+{
+    <p class="pl-muted">Loading…</p>
+}
+else if (_wallets.Count == 0)
+{
+    <EmptyState Title="Open a wallet first" Text="You need a wallet with money in it to send a payment.">
+        <a class="pl-btn pl-btn-primary" href="wallets">Go to my wallets</a>
+    </EmptyState>
+}
+else
+{
+    <div class="pl-row" style="align-items: stretch">
+        <EditForm Model="_form" OnValidSubmit="SendAsync" class="pl-card pl-form" style="flex: 3 1 380px; min-width: 0; padding: 28px">
+            <DataAnnotationsValidator />
+            <h2>Payment details</h2>
+
+            <FormField Label="From" InputId="from" Icon="wallet">
+                <InputSelect id="from" @bind-Value="_form.FromWalletId">
+                    @foreach (var wallet in _wallets)
+                    {
+                        <option value="@wallet.Id">@Display.WalletName(wallet) · @Money.Format(wallet.BalanceCents)</option>
+                    }
+                </InputSelect>
+            </FormField>
+
+            <FormField Label="Recipient wallet ID" InputId="to" Icon="user"
+                       Hint="Ask the person for their wallet ID. They can copy it on their Wallets page.">
+                <ChildContent>
+                    <InputText id="to" @bind-Value="_form.ToWalletId" placeholder="e.g. 5c71e0d2-94b8-4f1a-a3e6-2d7f0b9c4e18" />
+                </ChildContent>
+                <Validation><ValidationMessage For="() => _form.ToWalletId" /></Validation>
+            </FormField>
+
+            <FormField Label="Amount (R)" InputId="amount" FieldClass="pl-field-amount">
+                <ChildContent>
+                    @* Plain <input> (not InputText) so the summary updates on every keystroke. *@
+                    <input id="amount" @bind="_form.Amount" @bind:event="oninput" inputmode="decimal" placeholder="0.00" autocomplete="off" />
+                </ChildContent>
+                <Validation>
+                    <QuickAmounts SelectedCents="AmountCents" OnPick="PickAmount" />
+                    <ValidationMessage For="() => _form.Amount" />
+                </Validation>
+            </FormField>
+
+            <FormField Label="Reference" InputId="reference" Optional="true">
+                <ChildContent>
+                    <InputText id="reference" @bind-Value="_form.Reference" placeholder="Add a note…" maxlength="140" />
+                </ChildContent>
+                <Validation><ValidationMessage For="() => _form.Reference" /></Validation>
+            </FormField>
+
+            <AlertMessage Message="@_error" />
+
+            <SubmitButton Text="@SendText" BusyText="Sending…" LeadingIcon="send" Busy="_busy" />
+        </EditForm>
+
+        <div style="flex: 2 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+            @if (_sent is not null)
+            {
+                <AlertMessage Kind="success">
+                    <strong>Payment sent.</strong>
+                    @Money.Format(_sent.AmountCents) to @Display.ShortId(_sent.ToWalletId).
+                    <a href="history?wallet=@_sent.FromWalletId">See it in history</a>
+                </AlertMessage>
+            }
+
+            <section class="pl-illustration">
+                <svg width="200" height="140" viewBox="0 0 200 140" aria-hidden="true">
+                    <path d="M20 110c20-10 30-40 60-30s30 10 50-10" fill="none" stroke="#7CCFAE" stroke-width="2" stroke-dasharray="5 6" stroke-linecap="round"></path>
+                    <path d="M188 14 92 52l34 12z" fill="#0B6E55"></path>
+                    <path d="M188 14 126 64l8 40z" fill="#13915F"></path>
+                    <path d="M126 64l8 40 14-30z" fill="#095C47"></path>
+                    <circle cx="44" cy="96" r="5" fill="none" stroke="#7CCFAE" stroke-width="2"></circle>
+                </svg>
+                <h2>Fast. Secure. Reliable.</h2>
+                <p>Your money moves instantly and is recorded on both wallets' ledgers.</p>
+            </section>
+
+            <section class="pl-card">
+                <dl class="pl-summary">
+                    <dt>Amount</dt><dd class="pl-num">@Money.Format(AmountCents ?? 0)</dd>
+                    <dt>Fee</dt><dd class="pl-num">R 0.00</dd>
+                    <dt>Balance after</dt><dd class="pl-num">@Money.Format(BalanceAfter)</dd>
+                </dl>
+                <p class="pl-hint" style="margin-top: 12px"><Icon Name="shield" Size="16" /> Safe to retry: a double click never pays twice.</p>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "from")] public Guid? FromQuery { get; set; }
+
+    private List<WalletDto>? _wallets;
+    private SendForm _form = new();
+    private TransferDto? _sent;
+    private string? _error;
+    private bool _busy;
+
+    // ONE key per payment attempt. A retry after an error reuses it, so the API never pays twice.
+    private string _idempotencyKey = Guid.NewGuid().ToString();
+
+    private long? AmountCents => Money.TryParse(_form.Amount, out var cents) ? cents : null;
+    private WalletDto? FromWallet => _wallets?.FirstOrDefault(w => w.Id == _form.FromWalletId);
+    private long BalanceAfter => (FromWallet?.BalanceCents ?? 0) - (AmountCents ?? 0);
+    private string SendText => AmountCents is long c ? $"Send {Money.Format(c)}" : "Send money";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _wallets = await Api.GetWalletsAsync();
+            _form.FromWalletId = FromQuery is Guid id && _wallets.Any(w => w.Id == id) ? id : _wallets.FirstOrDefault()?.Id ?? Guid.Empty;
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+            _wallets = [];
+        }
+    }
+
+    private void PickAmount(long cents) =>
+        _form.Amount = (cents / 100m).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private async Task SendAsync()
+    {
+        if (AmountCents is not long cents) return;
+
+        _busy = true;
+        _error = null;
+        _sent = null;
+        try
+        {
+            var request = new CreateTransferRequest(_form.FromWalletId, Guid.Parse(_form.ToWalletId),
+                cents, string.IsNullOrWhiteSpace(_form.Reference) ? null : _form.Reference.Trim());
+
+            _sent = await Api.TransferAsync(request, _idempotencyKey);
+
+            // Success: fresh form, fresh key for the next payment, refreshed balances.
+            _idempotencyKey = Guid.NewGuid().ToString();
+            var from = _form.FromWalletId;
+            _form = new SendForm { FromWalletId = from };
+            _wallets = await Api.GetWalletsAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;    // e.g. "Insufficient funds" (422) or "Wallet was not found" (404)
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private sealed class SendForm : System.ComponentModel.DataAnnotations.IValidatableObject
+    {
+        public Guid FromWalletId { get; set; }
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter the recipient's wallet ID.")]
+        public string ToWalletId { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Enter an amount.")]
+        public string Amount { get; set; } = "";
+
+        [System.ComponentModel.DataAnnotations.StringLength(140)]
+        public string? Reference { get; set; }
+
+        public IEnumerable<System.ComponentModel.DataAnnotations.ValidationResult> Validate(
+            System.ComponentModel.DataAnnotations.ValidationContext context)
+        {
+            if (!Guid.TryParse(ToWalletId, out var to))
+                yield return new("That doesn't look like a wallet ID.", [nameof(ToWalletId)]);
+            else if (to == FromWalletId)
+                yield return new("You can't send money to the same wallet.", [nameof(ToWalletId)]);
+
+            if (!Money.TryParse(Amount, out var cents))
+                yield return new("Enter an amount like 150 or 150.50.", [nameof(Amount)]);
+            else if (cents > 5_000_000)
+                yield return new("The maximum per payment is R 50 000.", [nameof(Amount)]);
+        }
+    }
+}
