@@ -78,11 +78,21 @@ else
             var pages = await Task.WhenAll(_wallets.Select(w => Api.GetTransactionsAsync(w.Id, 1, 100)));
             var entries = pages.SelectMany(p => p.Items).OrderByDescending(e => e.CreatedAtUtc).ToList();
 
+            // A transfer between two of YOUR wallets shows up twice (out of one, into the other).
+            // It isn't money in or out for you, so leave it out of the totals and show it once.
+            var internalTransfers = entries.Where(e => e.TransferId is not null)
+                .GroupBy(e => e.TransferId).Where(g => g.Count() == 2).Select(g => g.Key).ToHashSet();
+            bool IsInternal(LedgerEntryDto e) => e.TransferId is not null && internalTransfers.Contains(e.TransferId);
+
             var monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-            var thisMonth = entries.Where(e => e.CreatedAtUtc >= monthStart).ToList();
+            var thisMonth = entries.Where(e => e.CreatedAtUtc >= monthStart && !IsInternal(e)).ToList();
             _inThisMonth = thisMonth.Where(e => e.AmountCents > 0).Sum(e => e.AmountCents);
             _outThisMonth = -thisMonth.Where(e => e.AmountCents < 0).Sum(e => e.AmountCents);
-            _recent = entries.Take(5).ToList();
+
+            _recent = entries
+                .Where(e => !(IsInternal(e) && e.AmountCents < 0))                       // keep one side only
+                .Select(e => IsInternal(e) ? e with { Type = "Internal", Description = Display.InternalTransfer(e.Description) } : e)
+                .Take(5).ToList();
         }
         catch (ApiException ex)
         {

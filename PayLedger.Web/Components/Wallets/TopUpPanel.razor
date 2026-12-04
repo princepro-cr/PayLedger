@@ -43,6 +43,8 @@
     /// <summary>Raised after a successful top-up so the page can refresh balances.</summary>
     [Parameter] public EventCallback OnToppedUp { get; set; }
 
+    private const long MaxTopUpCents = 5_000_000;   // R 50 000, same limit as the API
+
     private string? _amountText;
     private string? _error;
     private string? _success;
@@ -58,8 +60,14 @@
     {
         if (AmountCents is not long cents) return;
 
-        _busy = true;
         _error = _success = null;
+        if (cents > MaxTopUpCents)
+        {
+            _error = $"The most you can top up at once is {Money.Format(MaxTopUpCents)}.";
+            return;
+        }
+
+        _busy = true;
         try
         {
             await Api.TopUpAsync(SelectedWalletId, cents);

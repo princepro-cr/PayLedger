@@ -9,14 +9,17 @@ else
     <ul class="pl-activity">
         @foreach (var entry in Entries)
         {
+            var isInternal = entry.Type == "Internal";   // between two of your own wallets: neither in nor out
             var isIn = entry.AmountCents >= 0;
             <li>
-                <span class="pl-activity-icon @(isIn ? "is-in" : "is-out")"><Icon Name="@(isIn ? "plus" : "minus")" Size="16" /></span>
+                <span class="pl-activity-icon @(isInternal ? "is-internal" : isIn ? "is-in" : "is-out")">
+                    <Icon Name="@(isInternal ? "swap" : isIn ? "plus" : "minus")" Size="16" />
+                </span>
                 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
                     <span style="font-weight: 500">@entry.Description</span>
                     <span class="pl-muted" style="font-size: 13px">@Display.When(entry.CreatedAtUtc)</span>
                 </div>
-                <AmountText Cents="entry.AmountCents" Signed="true" Class="pl-strong" />
+                <AmountText Cents="entry.AmountCents" Signed="!isInternal" Class="pl-strong" />
             </li>
         }
     </ul>
