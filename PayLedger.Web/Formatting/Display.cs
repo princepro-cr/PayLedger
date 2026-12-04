@@ -30,4 +30,11 @@ public static class Display
         var hour = DateTime.Now.Hour;
         return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
     }
+
+    /// <summary>"Transfer in: Lunch" -> "Between your wallets: Lunch".</summary>
+    public static string InternalTransfer(string description)
+    {
+        var colon = description.IndexOf(':');
+        return colon >= 0 ? "Between your wallets" + description[colon..] : "Between your wallets";
+    }
 }

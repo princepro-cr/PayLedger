@@ -9,5 +9,6 @@
   <Folder Name="/tests/">
     <Project Path="PayLedger.IntegrationTests/PayLedger.IntegrationTests.csproj" />
     <Project Path="PayLedger.UnitTests/PayLedger.UnitTests.csproj" />
+    <Project Path="PayLedger.Web.Tests/PayLedger.Web.Tests.csproj" Id="b1e0828b-85bc-4458-9c55-0e9ccd4dfee1" />
   </Folder>
 </Solution>
