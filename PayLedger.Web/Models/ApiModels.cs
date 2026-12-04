@@ -1,4 +1,4 @@
-﻿namespace PayLedger.Web.Models;
+namespace PayLedger.Web.Models;
 
 // The Web project has NO reference to the backend projects (onion rule), so it keeps
 // its own copies of the JSON shapes the API sends and receives.

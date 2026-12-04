@@ -1,0 +1,101 @@
+@page "/register"
+@layout AuthLayout
+@using System.ComponentModel.DataAnnotations
+@inject PayLedgerApiClient Api
+@inject UserSession Session
+@inject NavigationManager Nav
+
+<PageTitle>Create account · PayLedger</PageTitle>
+
+<div>
+    <h1>Create your account</h1>
+    <p class="subtitle">It's free. You'll be signed in straight away.</p>
+</div>
+
+<EditForm Model="_form" OnValidSubmit="RegisterAsync" class="pl-form">
+    <DataAnnotationsValidator />
+
+    <FormField Label="Display name" InputId="name" Icon="user">
+        <ChildContent>
+            <InputText id="name" @bind-Value="_form.DisplayName" placeholder="John Doe" autocomplete="name" />
+        </ChildContent>
+        <Validation><ValidationMessage For="() => _form.DisplayName" /></Validation>
+    </FormField>
+
+    <FormField Label="Email" InputId="email" Icon="mail">
+        <ChildContent>
+            <InputText id="email" @bind-Value="_form.Email" placeholder="you@example.co.za" autocomplete="username" />
+        </ChildContent>
+        <Validation><ValidationMessage For="() => _form.Email" /></Validation>
+    </FormField>
+
+    <FormField Label="Password" InputId="password" Icon="lock" Hint="Password must be at least 10 characters.">
+        <ChildContent>
+            <InputText id="password" type="@(_showPassword ? "text" : "password")" @bind-Value="_form.Password"
+                       autocomplete="new-password" />
+        </ChildContent>
+        <Trailing><PasswordToggle @bind-Visible="_showPassword" /></Trailing>
+        <Validation><ValidationMessage For="() => _form.Password" /></Validation>
+    </FormField>
+
+    <FormField Label="Confirm password" InputId="confirm" Icon="lock">
+        <ChildContent>
+            <InputText id="confirm" type="@(_showPassword ? "text" : "password")" @bind-Value="_form.ConfirmPassword"
+                       autocomplete="new-password" />
+        </ChildContent>
+        <Validation><ValidationMessage For="() => _form.ConfirmPassword" /></Validation>
+    </FormField>
+
+    <AlertMessage Message="@_error" />
+
+    <SubmitButton Text="Create account" BusyText="Creating account…" Icon="arrow-right" Busy="_busy" />
+</EditForm>
+
+<div class="pl-divider">or</div>
+
+<p class="pl-muted" style="text-align: center; font-size: 14px">
+    Already have an account? <a href="login">Sign in</a>
+</p>
+
+@code {
+    private readonly RegisterForm _form = new();
+    private string? _error;
+    private bool _busy;
+    private bool _showPassword;
+
+    private async Task RegisterAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var auth = await Api.RegisterAsync(new RegisterRequest(_form.Email, _form.DisplayName, _form.Password));
+            Session.SignIn(auth);   // signed in straight away
+            Nav.NavigateTo("wallets");
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;    // e.g. "An account with this email already exists."
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // Same rules as the API's RegisterRequest, plus "confirm password" which only the UI needs.
+    private sealed class RegisterForm
+    {
+        [Required, StringLength(100, MinimumLength = 2)]
+        public string DisplayName { get; set; } = "";
+
+        [Required, EmailAddress, StringLength(256)]
+        public string Email { get; set; } = "";
+
+        [Required, StringLength(128, MinimumLength = 10, ErrorMessage = "Password must be at least 10 characters.")]
+        public string Password { get; set; } = "";
+
+        [Required, Compare(nameof(Password), ErrorMessage = "Passwords don't match.")]
+        public string ConfirmPassword { get; set; } = "";
+    }
+}

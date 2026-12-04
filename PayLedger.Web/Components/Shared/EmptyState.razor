@@ -1,0 +1,18 @@
+@* Friendly message when there is nothing to show yet. *@
+
+<div class="pl-empty">
+    <span class="pl-empty-icon"><Icon Name="@Icon" Size="22" /></span>
+    <strong>@Title</strong>
+    @if (Text is not null)
+    {
+        <p class="pl-muted">@Text</p>
+    }
+    @ChildContent
+</div>
+
+@code {
+    [Parameter] public string Icon { get; set; } = "wallet";
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter] public string? Text { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

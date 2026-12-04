@@ -1,0 +1,111 @@
+@page "/wallets"
+@inject PayLedgerApiClient Api
+
+<PageTitle>My wallets · PayLedger</PageTitle>
+
+<PageHeader Title="My wallets" Eyebrow="@($"{Display.Greeting()}, {FirstName}")">
+    <Actions>
+        <button type="button" class="pl-btn pl-btn-outline" @onclick="OpenWalletAsync" disabled="@_opening">
+            <Icon Name="plus" Size="17" /> Open wallet
+        </button>
+        <a class="pl-btn pl-btn-primary" href="send"><Icon Name="send" Size="17" /> Send money</a>
+    </Actions>
+</PageHeader>
+
+<AlertMessage Message="@_error" />
+
+@if (_wallets is null)
+{
+    <p class="pl-muted">Loading your wallets…</p>
+}
+else if (_wallets.Count == 0)
+{
+    <EmptyState Title="You don't have a wallet yet" Text="Open your first ZAR wallet to top up and send money.">
+        <button type="button" class="pl-btn pl-btn-primary" @onclick="OpenWalletAsync">Open my first wallet</button>
+    </EmptyState>
+}
+else
+{
+    <TotalBalanceCard TotalCents="_wallets.Sum(w => w.BalanceCents)" InCents="_inThisMonth"
+                      OutCents="_outThisMonth" WalletCount="_wallets.Count" />
+
+    <div class="pl-grid">
+        @foreach (var wallet in _wallets)
+        {
+            <WalletCard @key="wallet.Id" Wallet="wallet" OnTopUp="w => _topUpWalletId = w.Id" />
+        }
+    </div>
+
+    <div class="pl-row">
+        <div style="flex: 1 1 300px">
+            <TopUpPanel Wallets="_wallets" @bind-SelectedWalletId="_topUpWalletId" OnToppedUp="LoadAsync" />
+        </div>
+
+        <section class="pl-card" style="flex: 2 1 420px; min-width: 0">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px">
+                <h2>Recent activity</h2>
+                <a href="history" style="font-size: 14px">View all →</a>
+            </div>
+            <ActivityList Entries="_recent" />
+        </section>
+    </div>
+}
+
+@code {
+    [Inject] private UserSession Session { get; set; } = default!;
+
+    private List<WalletDto>? _wallets;
+    private List<LedgerEntryDto> _recent = [];
+    private long _inThisMonth;
+    private long _outThisMonth;
+    private Guid _topUpWalletId;
+    private string? _error;
+    private bool _opening;
+
+    private string FirstName => Session.DisplayName?.Split(' ')[0] ?? "";
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _wallets = await Api.GetWalletsAsync();
+            if (_topUpWalletId == Guid.Empty && _wallets.Count > 0)
+                _topUpWalletId = _wallets[0].Id;
+
+            // Latest entries of every wallet -> recent activity + this month's totals.
+            var pages = await Task.WhenAll(_wallets.Select(w => Api.GetTransactionsAsync(w.Id, 1, 100)));
+            var entries = pages.SelectMany(p => p.Items).OrderByDescending(e => e.CreatedAtUtc).ToList();
+
+            var monthStart = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            var thisMonth = entries.Where(e => e.CreatedAtUtc >= monthStart).ToList();
+            _inThisMonth = thisMonth.Where(e => e.AmountCents > 0).Sum(e => e.AmountCents);
+            _outThisMonth = -thisMonth.Where(e => e.AmountCents < 0).Sum(e => e.AmountCents);
+            _recent = entries.Take(5).ToList();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private async Task OpenWalletAsync()
+    {
+        _opening = true;
+        try
+        {
+            var wallet = await Api.OpenWalletAsync();
+            _topUpWalletId = wallet.Id;
+            await LoadAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _opening = false;
+        }
+    }
+}

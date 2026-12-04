@@ -1,4 +1,5 @@
-﻿using System.Net.Http.Headers;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using PayLedger.Web.Models;
@@ -7,7 +8,7 @@ namespace PayLedger.Web.Services;
 
 /// <summary>
 /// Typed HttpClient: the ONLY place the UI talks to the PayLedger API.
-/// Pages call these methods; they never build URLs or headers themselves.
+/// Pages call these methods; they never build URLs, headers or JSON themselves.
 /// </summary>
 public sealed class PayLedgerApiClient(HttpClient http, UserSession session)
 {
@@ -63,13 +64,28 @@ public sealed class PayLedgerApiClient(HttpClient http, UserSession session)
         if (body is not null)
             request.Content = JsonContent.Create(body);
 
-        if (session.IsSignedIn)
+        var wasSignedIn = session.IsSignedIn;
+        if (wasSignedIn)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
 
         foreach (var (name, value) in headers ?? [])
             request.Headers.Add(name, value);
 
-        using var response = await http.SendAsync(request, ct);
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(request, ct);
+        }
+        catch (HttpRequestException)
+        {
+            // API not running or wrong BaseUrl: one friendly error, so every page handles it the same way.
+            throw new ApiException(0, "Can't reach the PayLedger API. Is it running?");
+        }
+        using var _ = response;
+
+        // Token expired or rejected: sign out everywhere; the layout sends the user to Sign in.
+        if (response.StatusCode == HttpStatusCode.Unauthorized && wasSignedIn)
+            session.SignOut();
 
         if (!response.IsSuccessStatusCode)
             throw await ToApiExceptionAsync(response, ct);

@@ -1,0 +1,79 @@
+@inject PayLedgerApiClient Api
+
+@* Add money to a wallet (simulated card payment). Tells the page when it worked. *@
+
+<section class="pl-card" id="topup" style="display: flex; flex-direction: column; gap: 16px">
+    <h2>Top up</h2>
+
+    <div class="pl-form-group">
+        <label class="pl-label" for="topup-wallet">Wallet</label>
+        <div class="pl-field">
+            <Icon Name="wallet" />
+            <select id="topup-wallet" value="@SelectedWalletId" @onchange="OnWalletChanged">
+                @foreach (var wallet in Wallets)
+                {
+                    <option value="@wallet.Id">@Display.WalletName(wallet) · @Money.Format(wallet.BalanceCents)</option>
+                }
+            </select>
+        </div>
+    </div>
+
+    <div class="pl-form-group">
+        <label class="pl-label" for="topup-amount">Amount (R)</label>
+        <div class="pl-field pl-field-amount">
+            <input id="topup-amount" inputmode="decimal" placeholder="0.00" @bind="_amountText" @bind:event="oninput" />
+        </div>
+        <QuickAmounts SelectedCents="AmountCents" OnPick="cents => _amountText = (cents / 100m).ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+    </div>
+
+    <AlertMessage Message="@_error" />
+    <AlertMessage Kind="success" Message="@_success" />
+
+    <SubmitButton Type="button" Text="@ButtonText" BusyText="Topping up…" Busy="_busy"
+                  Disabled="AmountCents is null" OnClick="TopUpAsync" />
+
+    <p class="pl-hint"><Icon Name="info" Size="14" /> Simulated card payment. Max R 50 000 per top-up.</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<WalletDto> Wallets { get; set; } = [];
+    [Parameter] public Guid SelectedWalletId { get; set; }
+    [Parameter] public EventCallback<Guid> SelectedWalletIdChanged { get; set; }
+
+    /// <summary>Raised after a successful top-up so the page can refresh balances.</summary>
+    [Parameter] public EventCallback OnToppedUp { get; set; }
+
+    private string? _amountText;
+    private string? _error;
+    private string? _success;
+    private bool _busy;
+
+    private long? AmountCents => Money.TryParse(_amountText, out var cents) ? cents : null;
+    private string ButtonText => AmountCents is long c ? $"Top up {Money.Format(c)}" : "Top up";
+
+    private Task OnWalletChanged(ChangeEventArgs e) =>
+        SelectedWalletIdChanged.InvokeAsync(Guid.Parse(e.Value!.ToString()!));
+
+    private async Task TopUpAsync()
+    {
+        if (AmountCents is not long cents) return;
+
+        _busy = true;
+        _error = _success = null;
+        try
+        {
+            await Api.TopUpAsync(SelectedWalletId, cents);
+            _success = $"{Money.Format(cents)} added.";
+            _amountText = null;
+            await OnToppedUp.InvokeAsync();
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

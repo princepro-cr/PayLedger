@@ -1,0 +1,46 @@
+@inject IJSRuntime JS
+
+@* One wallet: balance, copyable ID and quick actions. *@
+
+<article class="pl-card pl-wallet-card">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="font-weight: 600; font-size: 16px">@Wallet.Currency wallet</span>
+        <span class="pl-pill pl-pill-in">Active</span>
+    </div>
+
+    <AmountText Cents="Wallet.BalanceCents" Class="pl-wallet-balance" />
+
+    <div class="pl-wallet-id">
+        <button type="button" class="pl-field-button" @onclick="CopyIdAsync" aria-label="Copy wallet ID">
+            <Icon Name="@(_copied ? "check" : "copy")" Size="15" />
+        </button>
+        <code>@Display.ShortId(Wallet.Id)</code>
+        @if (_copied)
+        {
+            <span class="pl-in" style="font-size: 12px">Copied</span>
+        }
+    </div>
+
+    <div style="display: flex; gap: 8px">
+        <button type="button" class="pl-btn pl-btn-soft" style="flex: 1" @onclick="() => OnTopUp.InvokeAsync(Wallet)">Top up</button>
+        <a class="pl-btn pl-btn-outline" style="flex: 1" href="send?from=@Wallet.Id">Send</a>
+        <a class="pl-btn pl-btn-outline" style="flex: 1" href="history?wallet=@Wallet.Id">History</a>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public WalletDto Wallet { get; set; } = default!;
+    [Parameter] public EventCallback<WalletDto> OnTopUp { get; set; }
+
+    private bool _copied;
+
+    // The full ID goes to the clipboard so the user can paste it to someone who wants to pay them.
+    private async Task CopyIdAsync()
+    {
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", Wallet.Id.ToString());
+        _copied = true;
+        StateHasChanged();
+        await Task.Delay(1500);
+        _copied = false;
+    }
+}
