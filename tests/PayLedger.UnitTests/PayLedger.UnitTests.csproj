@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -17,8 +17,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\PayLedger.Application\PayLedger.Application.csproj" />
-    <ProjectReference Include="..\PayLedger.Domain\PayLedger.Domain.csproj" />
+    <ProjectReference Include="..\..\src\PayLedger.Application\PayLedger.Application.csproj" />
+    <ProjectReference Include="..\..\src\PayLedger.Domain\PayLedger.Domain.csproj" />
   </ItemGroup>
 
   <ItemGroup>
