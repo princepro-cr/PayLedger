@@ -1,4 +1,4 @@
-using System.Text;
+using Azure.Identity;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -8,9 +8,11 @@ using PayLedger.Application;
 using PayLedger.Application.Abstractions;
 using PayLedger.Infrastructure;
 using PayLedger.Infrastructure.Auth;
+using PayLedger.Infrastructure.Persistence;
 using Scalar.AspNetCore;
-using Azure.Identity;
-
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+ 
 var builder = WebApplication.CreateBuilder(args);
 
 
@@ -66,6 +68,15 @@ builder.Services.AddPayLedgerRateLimiting(builder.Configuration);
 builder.Services.AddHealthChecks();
 
 var app = builder.Build();
+
+
+// Docker / first run: create or update the database tables automatically.
+// Off by default; docker compose turns it on with Database__MigrateOnStartup=true.
+if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
+{
+    using var scope = app.Services.CreateScope();
+    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+}
 
 // ----- HTTP pipeline (order matters) -----
 app.UseExceptionHandler();
