@@ -1,0 +1,45 @@
+# Builds the API and Web Docker images on GitHub's servers and pushes them to
+# GitHub Container Registry (ghcr.io). Free for public repositories.
+# Runs on every push to main/master, or by hand from the Actions tab.
+
+name: Docker images
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write        # lets the built-in GITHUB_TOKEN push to ghcr.io (no personal token needed)
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - name: api
+            project: PayLedger.Api
+          - name: web
+            project: PayLedger.Web
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push payledger-${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/${{ matrix.project }}/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/princepro-cr/payledger-${{ matrix.name }}:latest
+            ghcr.io/princepro-cr/payledger-${{ matrix.name }}:${{ github.sha }}
