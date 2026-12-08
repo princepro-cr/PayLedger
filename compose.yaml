@@ -1,0 +1,52 @@
+# Starts the whole PayLedger system with ONE command (run from the repo root):
+#   docker compose up --build
+# Then open http://localhost:8081  (Web)   and   http://localhost:8080/health  (API)
+# Secrets come from the .env file next to this one (never commit .env).
+
+services:
+
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD}
+    ports:
+      - "14330:1433"            # 14330 on your PC, so it doesn't clash with payledger-sql on 1433
+    volumes:
+      - sqldata:/var/opt/mssql  # data survives "docker compose down"
+    healthcheck:                # "healthy" only once SQL Server really accepts logins
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  api:
+    build:
+      context: .
+      dockerfile: src/PayLedger.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development      # shows Scalar at /scalar; use Production in Azure
+      ConnectionStrings__PayLedgerDb: "Server=sql,1433;Database=PayLedgerDb;User Id=sa;Password=${SQL_SA_PASSWORD};TrustServerCertificate=True"
+      Jwt__SigningKey: ${JWT_SIGNING_KEY}
+      Webhooks__SigningSecret: ${WEBHOOK_SIGNING_SECRET}
+      Database__MigrateOnStartup: "true"      # creates/updates the tables on first start
+    ports:
+      - "8080:8080"
+    depends_on:
+      sql:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: src/PayLedger.Web/Dockerfile
+    environment:
+      PayLedgerApi__BaseUrl: "http://api:8080/"  # containers find each other by service name
+    ports:
+      - "8081:8080"
+    depends_on:
+      - api
+
+volumes:
+  sqldata:
